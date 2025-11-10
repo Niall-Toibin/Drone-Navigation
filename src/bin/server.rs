@@ -1,0 +1,203 @@
+// Server.rs written by Derek Molloy for the EEN1097 Module Assignment 2
+//
+// This example runs a blocking TCP echo server on a background thread and a very
+// simple eGUI (eframe/egui) front-end that displays messages received from clients.
+// The background thread accepts connections and reads bytes from each client,
+// echoes them back, and forwards the received text to the GUI via an mpsc channel.
+// The GUI never blocks; it just shows the most recent messages.
+
+use eframe::egui;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
+// A very simple initial setup that you can build upon
+const BIND_ADDR: &str = "127.0.0.1:5050";
+
+fn main() -> eframe::Result<()> {
+    let options = eframe::NativeOptions::default();
+    eframe::run_native(
+        "EEN1097 Assignment 2 Server Application",
+        options,
+        Box::new(|_cc| Ok(Box::new(App::new()))),
+    )
+}
+
+//--------------------------------------------------------------
+// eGUI application state.
+// - `messages` shows a short log of what the server received.
+// - `rx` receives new log lines from the server thread.
+//--------------------------------------------------------------
+struct App {
+    messages: Vec<String>,
+    rx: mpsc::Receiver<String>,
+    count: u32,   // count every time a count command is sent in JSON
+}
+
+impl App {
+    fn new() -> Self {
+        let (tx, rx) = mpsc::channel::<String>();
+
+        // Spawn the server on a background thread so the UI never blocks.
+        thread::spawn(move || run_server(tx));
+
+        Self {
+            messages: vec![format!("Listening on {} …", BIND_ADDR)],
+            rx,
+            count: 0,
+        }
+    }
+}
+
+impl eframe::App for App {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Drain any pending log lines from the server thread.
+        while let Ok(line) = self.rx.try_recv() {
+        if line == "COUNT_INC" {    // our count increment command from the thread
+            self.count += 1;
+            self.messages.push(format!("Count incremented! Total = {}", self.count));
+        }
+        else if line == "COUNT_DEC" {    // our count decrement command from the thread
+            self.count -= 1;
+            self.messages.push(format!("Count decremented! Total = {}", self.count));
+        } else {  // otherwise an unknown command
+            self.messages.push(line);
+        }
+
+        if self.messages.len() > 200 {
+            let excess = self.messages.len() - 200;
+            self.messages.drain(0..excess);
+        }
+}
+
+        egui::CentralPanel::default().show(ctx, |ui| {
+            ui.heading("TCP Assignment 2 Server (JSON Count Server)");
+            ui.horizontal(|ui|{
+                ui.label(format!("Listening on {}", BIND_ADDR));
+                ui.add(egui::Slider::new(&mut self.count,
+                         0..=100).text("Count"));            
+            });
+            ui.separator();
+            ui.horizontal(|ui| {
+                if ui.button("Clear log").clicked() {
+                    self.messages.clear();
+                }
+                ui.label("Showing last ~200 messages.");
+            });
+            ui.label(format!("The current JSON count command value is {}", self.count));
+            ui.separator();
+
+            egui::ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {
+                for msg in &self.messages {
+                    // Show the raw line. Keep things simple.
+                    ui.monospace(msg);
+                }
+            });
+        });
+
+        // Regular repaint to keep UI snappy.
+        ctx.request_repaint_after(Duration::from_millis(100));
+    }
+}
+
+//--------------------------------------------------------------
+// Background server logic (blocking I/O is fine here).
+// Accept connections serially; for each connection, read and echo.
+// Forward any received text to the UI via `tx`.
+//--------------------------------------------------------------
+fn run_server(tx: mpsc::Sender<String>) {
+    // Bind the listener (report errors to stdout and exit the thread if it fails).
+    let listener = match TcpListener::bind(BIND_ADDR) {
+        Ok(l) => l,
+        Err(e) => {
+            let _ = tx.send(format!("ERROR: Failed to bind {}: {}", BIND_ADDR, e));
+            return;
+        }
+    };
+
+    let _ = tx.send(format!("Server bound on {}", BIND_ADDR));
+    // Accept connections in a simple serial loop (kept minimal for the assignment).
+    for stream_result in listener.incoming() {
+        match stream_result {
+            Ok(stream) => {
+                let peer = stream
+                    .peer_addr()
+                    .map(|a| a.to_string())
+                    .unwrap_or_else(|_| "unknown".to_string());
+
+                let _ = tx.send(format!("Accepted connection from {}", &peer));
+                handle_client(stream, &tx, &peer);
+                let _ = tx.send(format!("Client {} disconnected.", &peer));
+            }
+            Err(e) => {
+                let _ = tx.send(format!("ERROR: Accept failed: {}", e));
+            }
+        }
+    }
+}
+
+//--------------------------------------------------------------
+// Handle one client connection (serially).
+// Reads bytes into a buffer, sends them back (echo), and logs them.
+//--------------------------------------------------------------
+fn handle_client(mut stream: TcpStream, tx: &mpsc::Sender<String>, peer: &str) {
+    let mut buffer = [0u8; 1024];
+
+    loop {
+        match stream.read(&mut buffer) {
+            Ok(0) => break, // EOF: client closed.
+            Ok(n) => {
+                let text = String::from_utf8_lossy(&buffer[..n]).to_string();
+
+                // Try to parse JSON to detect "command": "count"
+                if let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) {
+                    if let Some(cmd) = val.get("command").and_then(|c| c.as_str()) {
+                        if cmd == "count_up" {
+                            // Tell GUI to increment count
+                            let _ = tx.send("COUNT_INC".to_string());
+                        }
+                        else if cmd == "count_down" {
+                            // Tell GUI to decrement count
+                            let _ = tx.send("COUNT_DEC".to_string());
+                        }
+                    }
+                }
+
+                // Try to validate/pretty-print JSON (optional; keep simple if it fails).
+                let display = match serde_json::from_str::<serde_json::Value>(&text) {
+                    Ok(val) => format!(
+                        "[{}] JSON from {}:\n{}",
+                        timestamp_ms(),
+                        peer,
+                        serde_json::to_string_pretty(&val).unwrap_or_else(|_| text.clone())
+                    ),
+                    Err(_) => format!("[{}] Raw from {}: {}", timestamp_ms(), peer, text),
+                };
+
+                // Send to UI log.
+                let _ = tx.send(display);
+
+                // Echo back to the client exactly what was sent.
+                if let Err(e) = stream.write_all(&buffer[..n]) {
+                    let _ = tx.send(format!("ERROR: echo to {} failed: {}", peer, e));
+                    break;
+                }
+            }
+            Err(e) => {
+                let _ = tx.send(format!("ERROR: read from {} failed: {}", peer, e));
+                break;
+            }
+        }
+    }
+}
+
+// Standard helper function for a millisecond timestamp (for JSON message timestamps).
+fn timestamp_ms() -> u128 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
+}

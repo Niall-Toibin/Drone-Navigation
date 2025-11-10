@@ -1,93 +1,132 @@
-# EEN1079 Assignment 2
+# Assignment 2 Starting Code Template
+*EEN1097: Edge Programming with C/C++ and Rust*
 
+## Overview
+This project demonstrates a minimal TCP client–server pair with simple graphical user interfaces built using `eframe/egui`.
 
+* The **client** connects to `127.0.0.1:5050`, sends a small JSON message, and displays the server’s reply.
+* The **server** listens on `127.0.0.1:5050`, echoes whatever data it receives, and displays the most recent JSON payload in its UI.
 
-## Getting started
+The aim is to show how to keep GUI programs responsive while performing blocking TCP I/O by moving networking into a background thread and sending updates back to the GUI using channels.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+---
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
+## Repository Structure
 ```
-cd existing_repo
-git remote add origin https://gitlab.derekmolloy.ie/molloyd/een1079-assignment-2.git
-git branch -M main
-git push -uf origin main
+src/
+  main.rs               # Do not use
+  lib.rs                # (Optional) shared helpers/types
+  bin/
+    client.rs           # GUI TCP client (egui)
+    server.rs           # GUI TCP echo server (egui)
+Cargo.toml
+README.md
 ```
 
-## Integrate with your tools
+---
 
-- [ ] [Set up project integrations](https://gitlab.derekmolloy.ie/molloyd/een1079-assignment-2/-/settings/integrations)
+## Client (bin/client.rs) — Outline
 
-## Collaborate with your team
+**Purpose:**
+Send a JSON message to the server and display the response using a responsive GUI.
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+**Key Features:**
 
-## Test and Deploy
+* Simple `eframe/egui` UI with one button: **“Connect & Send Message”**.
+* There is a radio item that allows you to choose whether the message counts up or down.
+* Runs connection, send, and receive logic on a **background thread**.
+* The GUI thread receives updates through an **mpsc channel**.
+* Adapts the JSON message command in response to the GUI radio box settings.
+* Uses a read timeout to avoid blocking indefinitely.
+* Clean, minimal structure intended for assignment purposes -- this is not commerical-grade code.
 
-Use the built-in continuous integration in GitLab.
+An **mpsc channel** (multi-producer, single-consumer channel) in Rust is a thread-safe communication mechanism that lets multiple threads send messages to one receiving thread without sharing mutable state directly. It provides a `Sender` that can be cloned and used from any thread to push data into the channel, and a `Receiver` that the main thread (often a GUI thread) uses to read those messages in FIFO order. This allows background threads to perform blocking or long-running tasks while safely forwarding results, status updates, or events back to the main thread without risking data races or freezing the application.
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+---
 
-***
+## Server (bin/server.rs) — Outline
 
-# Editing this README
+**Purpose:**
+Listen for incoming TCP connections, echo all received messages, and display them in an `egui` window.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+**Key Features:**
 
-## Suggestions for a good README
+* Binds a `TcpListener` to `127.0.0.1:5050`.
+* Serial (single-threaded) connection handling for clarity.
+* Displays the latest received message in the GUI, with pretty-printing if it is valid JSON.
+* Uses an **mpsc channel** to forward server events to the UI safely by passing commands (e.g., `COUNT_INC`, `COUNT_DEC`)
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+---
 
-## Name
-Choose a self-explaining name for your project.
+## Building and Running
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+### 1. Build the project
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+```bash
+cargo build
+```
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+### 2. Run the server (must be first)
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+```bash
+cargo run --bin server
+```
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+### 3. Run the client
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+```bash
+cargo run --bin client
+```
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+---
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+## Keeping the TCP Connection Alive (High-Level Overview) if necessary
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+The sample client connects, sends a message, receives a reply, and disconnects.
+To maintain a **persistent TCP connection**, the design would need to change slightly:
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+* Create the `TcpStream` **once** and hold it open for the program’s lifetime.
+* Wrap the stream inside `Arc<Mutex<TcpStream>>` to allow safe sharing.
+* Use:
+  * A **sending channel** (GUI → network thread) for JSON messages.
+  * A **receiving channel** (network thread → GUI) for server replies.
+* The background thread:
+  * Continuously reads from the socket (with timeouts).
+  * Writes any JSON messages received from the sending channel.
+  * Forwards replies to the GUI using the receiving channel.
+* Optionally implement:
+  * Application-level keepalives (periodic “ping” JSON).
+  * TCP keepalive options (via `socket2` crate).
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+This approach avoids reconnecting for every message and keeps the GUI smooth.
 
-## License
-For open source projects, say how it is licensed.
+---
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+## Troubleshooting
+
+* **The client UI shows no response:**
+  Ensure the server is running before starting the client.
+
+* **The server says the port is already in use:**
+  Ensure the server has not already been started and if so kill it.
+
+* **Connection refused:**
+  Check that the server is running first. 
+  Check port `5050`, firewall settings, or antivirus restrictions.
+
+* **Timeouts or no replies:**
+  Confirm the server is bound to the correct address and is echoing data correctly.
+
+---
+
+## Notes for Students
+
+* Remember that GUI code should **never block**.
+  Move all blocking operations (networking, file I/O, long computations) into background threads.
+
+* Use channels (`mpsc`) to safely move data between worker threads and the UI.
+
+* Keep your project modular: `lib.rs` is a good place for shared helpers or JSON structs.
+
+* This assignment is a stepping stone toward more advanced patterns: multi-threaded servers, async Rust, and persistent TCP sessions.
+
