@@ -52,27 +52,29 @@ impl App {
 }
 
 impl eframe::App for App {
+    // Standard egui update function
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         // Drain any pending log lines from the server thread.
         while let Ok(line) = self.rx.try_recv() {
-        if line == "COUNT_INC" {    // our count increment command from the thread
-            self.count += 1;
-            self.messages.push(format!("Count incremented! Total = {}", self.count));
-        }
-        else if line == "COUNT_DEC" {    // our count decrement command from the thread
-            self.count -= 1;
-            self.messages.push(format!("Count decremented! Total = {}", self.count));
-        } else {  // otherwise an unknown command
-            self.messages.push(line);
-        }
+            if line == "COUNT_INC" {         // our count increment command from the thread
+                self.count += 1;
+                self.messages.push(format!("Count incremented! Total = {}", self.count));
+            }
+            else if line == "COUNT_DEC" {    // our count decrement command from the thread
+                self.count -= 1;
+                self.messages.push(format!("Count decremented! Total = {}", self.count));
+            } else {                         // otherwise an unknown command
+                self.messages.push(line);
+            }
 
-        if self.messages.len() > 200 {
-            let excess = self.messages.len() - 200;
-            self.messages.drain(0..excess);
+            if self.messages.len() > 200 {
+                let excess = self.messages.len() - 200;
+                self.messages.drain(0..excess);
+            }
         }
-}
 
         egui::CentralPanel::default().show(ctx, |ui| {
+            // All GUI elements below in the Central Panel
             ui.heading("TCP Assignment 2 Server (JSON Count Server)");
             ui.horizontal(|ui|{
                 ui.label(format!("Listening on {}", BIND_ADDR));
