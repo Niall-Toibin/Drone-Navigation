@@ -81,8 +81,8 @@ cargo run --bin client
 
 ## Troubleshooting
 
-* **You see a message that caro is out of date or a feature is missing when running `cargo build`:**
-  See the note below on updating cargo
+* **You see a message that cargo is out of date or a feature is missing when running `cargo build`:**
+  See the section below on updating `cargo`.
 
 * **The client UI shows no response:**
   Ensure the server is running before starting the client.
@@ -104,7 +104,7 @@ Update rustc?
 
 You may need to update your rustc install to buid this project. Take the following steps:
 
-```bash
+```
 PS C:\EEN1097\egui_test> rustc --version
 rustc 1.87.0 (17067e9ac 2025-05-09)
 PS C:\EEN1097\egui_test> cargo --version
