@@ -77,6 +77,58 @@ cargo run --bin server
 ```bash
 cargo run --bin client
 ```
+---
+
+## Troubleshooting
+
+* **You see a message that caro is out of date or a feature is missing when running `cargo build`:**
+  See the note below on updating cargo
+
+* **The client UI shows no response:**
+  Ensure the server is running before starting the client.
+
+* **The server says the port is already in use:**
+  Ensure the server has not already been started and if so kill it.
+
+* **Connection refused:**
+  Check that the server is running first. 
+  Check port `5050`, firewall settings, or antivirus restrictions.
+
+* **Timeouts or no replies:**
+  Confirm the server is bound to the correct address and is echoing data correctly.
+
+---
+## Updating rustc
+
+Update rustc?
+
+You may need to update your rustc install to buid this project. Take the following steps:
+
+```bash
+PS C:\EEN1097\egui_test> rustc --version
+rustc 1.87.0 (17067e9ac 2025-05-09)
+PS C:\EEN1097\egui_test> cargo --version
+cargo 1.87.0 (99624be96 2025-05-06)
+PS C:\EEN1097\egui_test> rustup update stable
+…
+PS C:\EEN1097\egui_test> rustc --version
+rustc 1.91.0 (f8297e351 2025-10-28)
+PS C:\EEN1097\egui_test> cargo --version
+cargo 1.91.0 (ea2d97820 2025-10-10)
+```
+
+---
+
+## Notes for Students
+
+* Remember that GUI code should **never block**.
+  Move all blocking operations (networking, file I/O, long computations) into background threads.
+
+* Use channels (`mpsc`) to safely move data between worker threads and the UI.
+
+* Keep your project modular: `lib.rs` is a good place for shared helpers or JSON structs.
+
+* This assignment is a stepping stone toward more advanced patterns: multi-threaded servers, async Rust, and persistent TCP sessions.
 
 ---
 
@@ -99,34 +151,3 @@ To maintain a **persistent TCP connection**, the design would need to change sli
   * TCP keepalive options (via `socket2` crate).
 
 This approach avoids reconnecting for every message and keeps the GUI smooth.
-
----
-
-## Troubleshooting
-
-* **The client UI shows no response:**
-  Ensure the server is running before starting the client.
-
-* **The server says the port is already in use:**
-  Ensure the server has not already been started and if so kill it.
-
-* **Connection refused:**
-  Check that the server is running first. 
-  Check port `5050`, firewall settings, or antivirus restrictions.
-
-* **Timeouts or no replies:**
-  Confirm the server is bound to the correct address and is echoing data correctly.
-
----
-
-## Notes for Students
-
-* Remember that GUI code should **never block**.
-  Move all blocking operations (networking, file I/O, long computations) into background threads.
-
-* Use channels (`mpsc`) to safely move data between worker threads and the UI.
-
-* Keep your project modular: `lib.rs` is a good place for shared helpers or JSON structs.
-
-* This assignment is a stepping stone toward more advanced patterns: multi-threaded servers, async Rust, and persistent TCP sessions.
-
