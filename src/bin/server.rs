@@ -13,6 +13,9 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
+use assignment2::shared_data::JsonCommand;
+
+
 // A very simple initial setup that you can build upon
 const BIND_ADDR: &str = "127.0.0.1:5050";
 
@@ -153,16 +156,19 @@ fn handle_client(mut stream: TcpStream, tx: &mpsc::Sender<String>, peer: &str) {
             Ok(n) => {
                 let text = String::from_utf8_lossy(&buffer[..n]).to_string();
 
-                // Try to parse JSON to detect "command": "count"
-                if let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) {
-                    if let Some(cmd) = val.get("command").and_then(|c| c.as_str()) {
-                        if cmd == "count_up" {
-                            // Tell GUI to increment count
+                // Parse jason into JsonCommand struct
+                if let Ok(cmd) = serde_json::from_str::<JsonCommand>(&text) {
+                    match cmd.command.as_str() {
+                        // Incrase or decrase count depending on JSON string
+                        "count_up" => {
                             let _ = tx.send("COUNT_INC".to_string());
                         }
-                        else if cmd == "count_down" {
-                            // Tell GUI to decrement count
+                        "count_down" => {
                             let _ = tx.send("COUNT_DEC".to_string());
+                        }
+                        // Else - ignore
+                        _ => {
+
                         }
                     }
                 }
