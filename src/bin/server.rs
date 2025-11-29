@@ -28,6 +28,15 @@ fn main() -> eframe::Result<()> {
     )
 }
 
+// Represents cobot for use by server GUI
+// Stores cobot state information after parsing
+struct ServerCobotState {
+    id: String,
+    x: f32,
+    y: f32,
+    speed: f32,
+    status: String,
+}
 //--------------------------------------------------------------
 // eGUI application state.
 // - `messages` shows a short log of what the server received.
@@ -37,6 +46,7 @@ struct App {
     messages: Vec<String>,
     rx: mpsc::Receiver<String>,
     count: u32,   // count every time a count command is sent in JSON
+    cobots: Vec<ServerCobotState>,
 }
 
 impl App {
@@ -50,6 +60,7 @@ impl App {
             messages: vec![format!("Listening on {} …", BIND_ADDR)],
             rx,
             count: 0,
+            cobots: Vec::new(),
         }
     }
 }
@@ -93,6 +104,8 @@ impl eframe::App for App {
             });
             ui.label(format!("The current JSON count command value is {}", self.count));
             ui.separator();
+
+            ui.label(format!("Cobots being tracked: {}", self.cobots.len()));
 
             egui::ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {
                 for msg in &self.messages {
