@@ -152,40 +152,54 @@ fn handle_client(mut stream: TcpStream, tx: &mpsc::Sender<String>, peer: &str) {
 
     loop {
         match stream.read(&mut buffer) {
-            Ok(0) => break, // EOF: client closed.
+            Ok(0) => break, // EOF: client closed
             Ok(n) => {
                 let text = String::from_utf8_lossy(&buffer[..n]).to_string();
 
-                // Parse jason into JsonCommand struct
-                if let Ok(cmd) = serde_json::from_str::<JsonCommand>(&text) {
-                    match cmd.command.as_str() {
-                        // Incrase or decrase count depending on JSON string
-                        "count_up" => {
-                            let _ = tx.send("COUNT_INC".to_string());
-                        }
-                        "count_down" => {
-                            let _ = tx.send("COUNT_DEC".to_string());
-                        }
-                        // Else - ignore
-                        _ => {
-
-                        }
-                    }
+                if text.trim().is_empty() {
+                    continue;
                 }
 
-                // Try to validate/pretty-print JSON (optional; keep simple if it fails).
-                let display = match serde_json::from_str::<serde_json::Value>(&text) {
-                    Ok(val) => format!(
-                        "[{}] JSON from {}:\n{}",
+                // First try to parse CobotState
+                if let Ok(state) = serde_json::from_str::<CobotState>(&text) {
+                    let display_line = format!(
+                        "[{}] Cobot '{}' @ ({:.1}, {:.1}), speed {:.1}, status {}",
                         timestamp_ms(),
-                        peer,
-                        serde_json::to_string_pretty(&val).unwrap_or_else(|_| text.clone())
-                    ),
-                    Err(_) => format!("[{}] Raw from {}: {}", timestamp_ms(), peer, text),
-                };
+                        state.id,
+                        state.x,
+                        state.y,
+                        state.speed,
+                        state.status
+                    );
+                    let _ = tx.send(display_line);
 
-                // Send to UI log.
-                let _ = tx.send(display);
+                } else {
+                    // Parse JsonCommand as a backup
+                    if let Ok(cmd) = serde_json::from_str::<JsonCommand>(&text) {
+                        match cmd.command.as_str() {
+                            "count_up" => {
+                                let _ = tx.send("COUNT_INC".to_string());
+                            }
+                            "count_down" => {
+                                let _ = tx.send("COUNT_DEC".to_string());
+                            }
+                            _ => {}
+                        }
+                    }
+
+                    // Pretty Print for display line
+                    let display_line = match serde_json::from_str::<serde_json::Value>(&text) {
+                        Ok(val) => format!(
+                            "[{}] JSON from {}:\n{}",
+                            timestamp_ms(),
+                            peer,
+                            serde_json::to_string_pretty(&val).unwrap_or_else(|_| text.clone())
+                        ),
+                        Err(_) => format!("[{}] Raw from {}: {}", timestamp_ms(), peer, text),
+                    };
+
+                    let _ = tx.send(display_line);
+                }
 
                 // Echo back to the client exactly what was sent.
                 if let Err(e) = stream.write_all(&buffer[..n]) {
