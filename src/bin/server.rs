@@ -70,7 +70,48 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         // Drain any pending log lines from the server thread.
         while let Ok(line) = self.rx.try_recv() {
-            if line == "COUNT_INC" {         // our count increment command from the thread
+
+
+            // Cobot update commands
+            if line.starts_with("COBOT:") {
+                let parts: Vec<&str> = line.split(':').collect();
+                if parts.len() == 6 {
+                    let id = parts[1].to_string();
+                    let x = parts[2].parse::<f32>().unwrap_or(0.0);
+                    let y = parts[3].parse::<f32>().unwrap_or(0.0);
+                    let speed = parts[4].parse::<f32>().unwrap_or(0.0);
+                    let status = parts[5].to_string();
+
+                    // Check if the cobot exists first
+                    let mut exists = false;
+                    for c in &mut self.cobots {
+                        if c.id == id {
+                            c.x = x;
+                            c.y = y;
+                            c.speed = speed;
+                            c.status = status.clone();
+                            exists = true;
+                            break;
+                        }
+                     }
+
+                    // Create  new cobot
+                    if !exists {
+                        self.cobots.push(ServerCobotState {
+                            id,
+                            x,
+                            y,
+                            speed,
+                            status,
+                        });
+                    }
+                }
+
+                    
+                continue;
+                }
+
+            else if line == "COUNT_INC" {         // our count increment command from the thread
                 self.count += 1;
                 self.messages.push(format!("Count incremented! Total = {}", self.count));
             }
@@ -106,6 +147,18 @@ impl eframe::App for App {
             ui.separator();
 
             ui.label(format!("Cobots being tracked: {}", self.cobots.len()));
+            ui.separator();
+            ui.heading("Cobot status");
+
+            for c in &self.cobots {
+                ui.horizontal(|ui| {
+                    ui.monospace(format!("ID: {}", c.id));
+                    ui.monospace(format!("pos=({:.1}, {:.1})", c.x, c.y));
+                    ui.monospace(format!("speed={:.1}", c.speed));
+                    ui.monospace(format!("status={}", c.status));
+                });
+}
+
 
             egui::ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {
                 for msg in &self.messages {
@@ -185,6 +238,14 @@ fn handle_client(mut stream: TcpStream, tx: &mpsc::Sender<String>, peer: &str) {
                         state.status
                     );
                     let _ = tx.send(display_line);
+
+                    // Send update
+                    let update_command = format!(
+                        "COBOT:{}:{}:{}:{}:{}",
+                        state.id, state.x, state.y, state.speed, state.status
+                    );
+
+                    let _ = tx.send(update_command);
 
                 } else {
                     // Parse JsonCommand as a backup
