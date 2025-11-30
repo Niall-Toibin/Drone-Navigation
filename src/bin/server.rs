@@ -13,7 +13,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use assignment2::shared_data::{JsonCommand, CobotState, Controller};
+use assignment2::shared_data::{JsonCommand, CobotState};
 
 
 // A very simple initial setup that you can build upon
