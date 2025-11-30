@@ -146,7 +146,7 @@ impl eframe::App for App {
             ui.label(format!("The current JSON count command value is {}", self.count));
             ui.separator();
 
-            // New element to display Cobot tracking information
+            // Displays cobots being tracked (number)
             ui.label(format!("Cobots being tracked: {}", self.cobots.len()));
             
             // Workspace for cobots
@@ -212,6 +212,9 @@ fn run_server(tx: mpsc::Sender<String>) {
     };
 
     let _ = tx.send(format!("Server bound on {}", BIND_ADDR));
+
+    // Clone sender so each thread can use it
+    let tx_main = tx.clone();
     // Accept connections in a simple serial loop (kept minimal for the assignment).
     for stream_result in listener.incoming() {
         match stream_result {
@@ -220,13 +223,23 @@ fn run_server(tx: mpsc::Sender<String>) {
                     .peer_addr()
                     .map(|a| a.to_string())
                     .unwrap_or_else(|_| "unknown".to_string());
+                
+                // Clone sender forthread
+                let tx_thread = tx_main.clone();
 
                 let _ = tx.send(format!("Accepted connection from {}", &peer));
-                handle_client(stream, &tx, &peer);
-                let _ = tx.send(format!("Client {} disconnected.", &peer));
+
+                // Create a new thread for this client
+                thread::spawn(move || {
+                    let peer_thread = peer.clone();
+                    handle_client(stream, &tx_thread, &peer_thread);
+                    let _ = tx_thread.send(
+                        format!("Client {} disconnected.", peer_thread)
+                    );
+                });
             }
             Err(e) => {
-                let _ = tx.send(format!("ERROR: Accept failed: {}", e));
+                let _ = tx_main.send(format!("ERROR: Accept failed: {}", e));
             }
         }
     }
