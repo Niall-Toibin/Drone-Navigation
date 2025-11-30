@@ -16,10 +16,3 @@ pub struct CobotState {
     pub speed: f32,
     pub status: String,
 }
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct Controller {
-    pub id: String,
-    pub command: String,
-    pub reasoning: Option<String>
-}
