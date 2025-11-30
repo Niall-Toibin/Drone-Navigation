@@ -146,18 +146,41 @@ impl eframe::App for App {
             ui.label(format!("The current JSON count command value is {}", self.count));
             ui.separator();
 
+            // New element to display Cobot tracking information
             ui.label(format!("Cobots being tracked: {}", self.cobots.len()));
+            
+            // Workspace for cobots
+            ui.label("Cobot Workspace");
+
+            // 600x600 drawing area
+            let (response, painter) = ui.allocate_painter(
+                egui::Vec2::new(200.0, 200.0), egui::Sense::hover(),
+            );
+
+            let rect = response.rect;
+
+
+            // Map coordinates into rectangle
+            let screen_pos = |x: f32, y: f32| -> egui::Pos2 {
+                let px = rect.left() + (x / 100.0) * rect.width();
+                let py = rect.bottom() - (y / 100.0) * rect.height();
+                egui::Pos2::new(px, py)
+            };
+
+            // Draw cobots as circles
+            for cobot in &self.cobots {
+                let center = screen_pos(cobot.x, cobot.y);
+                painter.circle_filled(
+                    center,
+                    10.0,
+                    egui::Color32::RED,
+                );
+            }
+
+
+            
             ui.separator();
             ui.heading("Cobot status");
-
-            for c in &self.cobots {
-                ui.horizontal(|ui| {
-                    ui.monospace(format!("ID: {}", c.id));
-                    ui.monospace(format!("pos=({:.1}, {:.1})", c.x, c.y));
-                    ui.monospace(format!("speed={:.1}", c.speed));
-                    ui.monospace(format!("status={}", c.status));
-                });
-}
 
 
             egui::ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {

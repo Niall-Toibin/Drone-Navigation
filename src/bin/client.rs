@@ -17,6 +17,9 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use assignment2::shared_data::CobotState;
+use serde_json;
+
 fn main() -> eframe::Result<()> {
     // Standard eframe setup: create window + run the app.
     let options = eframe::NativeOptions::default();
@@ -110,6 +113,40 @@ impl eframe::App for App {
                     });
                 });
             }
+
+            // Testing button to verify cobot drawn on workspace
+
+            if ui.button("Send test cobot").clicked() {
+                self.status = "Sending test state".to_owned();
+
+                let tx = self.tx.clone();
+                thread::spawn(move || {
+                    let test_cobot = CobotState {
+                        id: "test".to_string(),
+                        x: 20.0,
+                        y: 30.0,
+                        speed: 0.0,
+                        status: "Ok".to_string(),
+                    };
+
+                    let payload = match serde_json::to_string(&test_cobot) {
+                        Ok(s) => s,
+                        Err(e) => {
+                            let _ = tx.send(format!("Error serializing state: {}", e));
+                            return;
+                        }
+                    };
+
+                    let result = send_and_receive(&payload);
+
+                    let _ = tx.send(match result {
+                        Ok(reply) => format!("Received: {}", reply),
+                        Err(e) => format!("Error: {}", e),
+                    });
+                });
+            }
+            
+
 
             ui.separator();
             ui.label("Status / Response:");
