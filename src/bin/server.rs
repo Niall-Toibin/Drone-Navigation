@@ -42,6 +42,8 @@ struct ServerCobotState {
 
     // Time since last updated
     last_update: u128,
+
+    collision: bool,
 }
 //--------------------------------------------------------------
 // eGUI application state.
@@ -124,6 +126,7 @@ impl eframe::App for App {
                             status,
                             trail: Vec::new(),
                             last_update: timestamp_ms(),
+                            collision: false,
                         });
                     }
                 }
@@ -148,6 +151,35 @@ impl eframe::App for App {
                 self.messages.drain(0..excess);
             }
         }
+
+        let d_min: f32 = 10.0;  // min distance allowed
+
+        // reset collision flag
+        for cobot in &mut self.cobots {
+            cobot.collision = false;
+        }
+
+        // Loop through cobots, get distance
+        let len = self.cobots.len();
+        let mut i: usize = 0;
+        while i < len {
+            let mut j: usize = i + 1;
+            while j < len {
+                let dx = self.cobots[i].x - self.cobots[j].x;
+                let dy = self.cobots[i].y - self.cobots[j].y;
+                let d_sq = dx * dx + dy * dy;
+
+                if d_sq < d_min * d_min {
+                    // Set colllision to true if distance below minimum
+                    self.cobots[i].collision = true;
+                    self.cobots[j].collision = true;
+                }
+
+                j += 1;
+            }
+            i += 1;
+        }
+
 
         egui::CentralPanel::default().show(ctx, |ui| {
             // All GUI elements below in the Central Panel
@@ -202,11 +234,24 @@ impl eframe::App for App {
                 
 
                 let center = screen_pos(cobot.x, cobot.y);
+
+                // Yellow circle if cobot at risk of collision
+                let mut colour = egui::Color32::RED;
+                if cobot.collision == true {
+                    colour = egui::Color32::YELLOW;
+
+                }
                 painter.circle_filled(
                     center,
                     10.0,
-                    egui::Color32::RED,
+                    colour,
                 );
+
+                // Label cobots
+                let label_position = egui::Pos2::new(center.x, center.y - 14.0);
+
+                painter.text(label_position, egui::Align2::CENTER_BOTTOM, &cobot.id, egui::FontId::proportional(12.0), egui::Color32::BLUE);
+                
             }
 
 

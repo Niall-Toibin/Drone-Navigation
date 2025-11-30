@@ -57,6 +57,8 @@ struct App {
 
     last_send: u128,
 
+    log: Vec<String>,
+
 
 }
 
@@ -85,6 +87,8 @@ impl App {
             running: false,
 
             last_send: 0,
+
+            log: Vec::new(),
 
         }
     }
@@ -279,6 +283,12 @@ impl eframe::App for App {
                     }
 
 
+                    // Automatic logging - always less than 5.
+                    self.log.push(format!("Sent state to server. ID = {}, x={}, y={}, speed={}, status={}", self.cobot_id, self.cobot_x, self.cobot_y, self.cobot_speed, self.cobot_status));
+                   
+                    if self.log.len() > 5 {
+                        self.log.remove(0);
+                    }
                     self.status = "Sending cobot state".to_owned();
                     let tx = self.tx.clone();
                     let cobot_id = self.cobot_id.clone();
@@ -314,12 +324,16 @@ impl eframe::App for App {
                 }
             }
 
-            
-
 
             ui.separator();
             ui.label("Status / Response:");
             ui.code(&self.status);
+
+            ui.separator();
+            ui.label("Recent commands");
+            for entry in &self.log {
+                ui.monospace(entry);
+            }
         });
 
         // Ask egui to redraw every 100 ms to stay responsive.
