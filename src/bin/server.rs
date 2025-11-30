@@ -39,6 +39,9 @@ struct ServerCobotState {
 
     // Store last few positions
     trail: Vec<(f32, f32)>,
+
+    // Time since last updated
+    last_update: u128,
 }
 //--------------------------------------------------------------
 // eGUI application state.
@@ -102,7 +105,11 @@ impl eframe::App for App {
                             c.y = y;
                             c.speed = speed;
                             c.status = status.clone();
+                            // Record update time
+                            c.last_update = timestamp_ms();
                             exists = true;
+
+                            
                             break;
                         }
                      }
@@ -116,6 +123,7 @@ impl eframe::App for App {
                             speed,
                             status,
                             trail: Vec::new(),
+                            last_update: timestamp_ms(),
                         });
                     }
                 }
@@ -191,6 +199,7 @@ impl eframe::App for App {
                         egui::Color32::BLACK,
                     );
                 }
+                
 
                 let center = screen_pos(cobot.x, cobot.y);
                 painter.circle_filled(
@@ -204,6 +213,40 @@ impl eframe::App for App {
             
             ui.separator();
             ui.heading("Cobot status");
+
+            // Connection Status per cobot
+            let curr_time = timestamp_ms();
+            for cobot in &self.cobots {
+
+                // Work out how long since last update
+                let mut time_since_update: u128 = 0;
+                if curr_time >= cobot.last_update {
+                    time_since_update = curr_time - cobot.last_update;
+                }
+
+                // Work out connection text
+                let mut connection_text = String::new();
+                if time_since_update < 3000 {
+                    connection_text = "Connected".to_string();
+                }
+                else if time_since_update < 10000 {
+                    connection_text = "Timed out".to_string();
+                }
+                else {
+                    connection_text = "Disconnected".to_string();
+                }
+
+                // Display cobot connection state
+                ui.label(
+                    format!(
+                        "Cobot: {} . {} (last updated {} ms ago)",
+                        cobot.id,
+                        connection_text,
+                        time_since_update
+                    )
+                );
+            }
+
 
 
             egui::ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {
