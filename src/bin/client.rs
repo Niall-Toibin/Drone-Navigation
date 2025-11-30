@@ -52,6 +52,8 @@ struct App {
     // Thread flag
     running: bool,
 
+    last_send: u128,
+
 
 }
 
@@ -75,6 +77,8 @@ impl App {
 
             // Cobot is inactive by default
             running: false,
+
+            last_send: 0,
 
         }
     }
@@ -215,6 +219,56 @@ impl eframe::App for App {
                 }
             }
             
+            // If running, automatically send cobot state every second
+            if self.running {
+                let curr_time = timestamp_ms();
+
+                // Find time since last update
+                let mut time_since_update = 0;
+                if curr_time >= self.last_send {
+                    time_since_update = curr_time - self.last_send;
+                }
+
+                // Update every second
+                if time_since_update >=1000 {
+                    self.last_send = curr_time;
+
+                    self.status = "Sending cobot state".to_owned();
+                    let tx = self.tx.clone();
+                    let cobot_id = self.cobot_id.clone();
+                    let cobot_x = self.cobot_x;
+                    let cobot_y = self.cobot_y;
+                    let cobot_speed = self.cobot_speed;
+                    let cobot_status = self.cobot_status.clone();
+
+                    thread::spawn(move || {
+                        let cobot_state = CobotState {
+                            id: cobot_id,
+                            x: cobot_x,
+                            y: cobot_y,
+                            speed: cobot_speed,
+                            status: cobot_status,
+                        };
+
+                        let payload = match serde_json::to_string(&cobot_state) {
+                            Ok(s) => s,
+                            Err(e) => {
+                                let _ = tx.send(format!("Error (cobot state serialization): {}", e));
+                                return;
+                            }
+                        };
+
+                        let result = send_and_receive(&payload);
+
+                        let _ = tx.send(match result {
+                            Ok(reply) => format!("Received: {}", reply),
+                            Err(e) => format!("Error: {}", e),
+                        });
+                    });
+                }
+            }
+
+            
 
 
             ui.separator();
@@ -249,4 +303,14 @@ fn send_and_receive(payload: &str) -> std::io::Result<String> {
     let n = stream.read(&mut buf)?;
     let reply = String::from_utf8_lossy(&buf[..n]).to_string();
     Ok(reply)
+}
+
+
+// Standard helper function for a millisecond timestamp (for JSON message timestamps).
+fn timestamp_ms() -> u128 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
 }
