@@ -48,6 +48,11 @@ struct App {
     cobot_y: f32,
     cobot_speed: f32,
     cobot_status: String,
+
+    // Thread flag
+    running: bool,
+
+
 }
 
 impl App {
@@ -67,6 +72,10 @@ impl App {
             cobot_y: 20.0,
             cobot_speed: 0.0,
             cobot_status: "ok".to_owned(),
+
+            // Cobot is inactive by default
+            running: false,
+
         }
     }
 }
@@ -131,6 +140,9 @@ impl eframe::App for App {
             ui.separator();
             ui.heading("Cobot State");
 
+            // Toggle cobot
+            ui.checkbox(&mut self.running, "Running");
+            
             // Cobot ID field
             ui.horizontal(|ui| {
                 ui.label("Cobot ID:");
@@ -161,42 +173,46 @@ impl eframe::App for App {
 
             // Send cobot state
             if ui.button("Send cobot state").clicked() {
-                self.status = "Sending cobot state".to_owned();
+                if !self.running {
+                    // If cobot is not running, do not send anything
+                    self.status = "Cobot is not running – not sending state.".to_owned();
+                } else {
+                    self.status = "Sending cobot state".to_owned();
 
-                let tx = self.tx.clone();
-                // Copy cobot state values for thread
-                let cobot_id = self.cobot_id.clone();
-                let cobot_x = self.cobot_x;
-                let cobot_y = self.cobot_y;
-                let cobot_speed = self.cobot_speed;
-                let cobot_status = self.cobot_status.clone();
+                    let tx = self.tx.clone();
+                    // Copy cobot state values for thread
+                    let cobot_id = self.cobot_id.clone();
+                    let cobot_x = self.cobot_x;
+                    let cobot_y = self.cobot_y;
+                    let cobot_speed = self.cobot_speed;
+                    let cobot_status = self.cobot_status.clone();
 
-                thread::spawn(move || {
-                    let cobot_state = CobotState {
-                        id: cobot_id,
-                        x: cobot_x,
-                        y: cobot_y,
-                        speed: cobot_speed,
-                        status: cobot_status,
-                    };
+                    thread::spawn(move || {
+                        let cobot_state = CobotState {
+                            id: cobot_id,
+                            x: cobot_x,
+                            y: cobot_y,
+                            speed: cobot_speed,
+                            status: cobot_status,
+                        };
 
-                    //Send payload to server
+                        // Send payload to server
+                        let payload = match serde_json::to_string(&cobot_state) {
+                            Ok(s) => s,
+                            Err(e) => {
+                                let _ = tx.send( format!("Error (cobot state serialization): {}",e));
+                                return;
+                            }
+                        };
 
-                    let payload = match serde_json::to_string(&cobot_state) {
-                        Ok(s) => s,
-                        Err(e) => {
-                            let _ = tx.send(format!("Error (cobot state serialization): {}", e));
-                            return;
-                        }
-                    };
+                        let result = send_and_receive(&payload);
 
-                    let result = send_and_receive(&payload);
-
-                    let _ = tx.send(match result {
-                        Ok(reply) => format!("Received: {}", reply),
-                        Err(e) => format!("Error: {}", e),
+                        let _ = tx.send(match result {
+                            Ok(reply) => format!("Received: {}", reply),
+                            Err(e) => format!("Error: {}", e),
+                        });
                     });
-                });
+                }
             }
             
 
