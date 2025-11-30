@@ -41,6 +41,13 @@ struct App {
     tx: mpsc::Sender<String>,
     rx: mpsc::Receiver<String>,
     count_up: bool,
+
+    // Cobot State (local) to be used in GUI
+    cobot_id: String,
+    cobot_x: f32,
+    cobot_y: f32,
+    cobot_speed: f32,
+    cobot_status: String,
 }
 
 impl App {
@@ -53,6 +60,13 @@ impl App {
             tx,
             rx,
             count_up: true,
+
+            // Initialize cobot state
+            cobot_id: "Cobot1".to_owned(),
+            cobot_x: 20.0,
+            cobot_y: 20.0,
+            cobot_speed: 0.0,
+            cobot_status: "ok".to_owned(),
         }
     }
 }
@@ -114,25 +128,64 @@ impl eframe::App for App {
                 });
             }
 
-            // Testing button to verify cobot drawn on workspace
+            ui.separator();
+            ui.heading("Cobot State");
 
-            if ui.button("Send test cobot").clicked() {
-                self.status = "Sending test state".to_owned();
+            // Cobot ID field
+            ui.horizontal(|ui| {
+                ui.label("Cobot ID:");
+                ui.text_edit_singleline(&mut self.cobot_id);
+            });
+
+            // Position sliders
+            ui.add(
+                egui::Slider::new(&mut self.cobot_x, 0.0..=100.0)
+                    .text("X position"),
+            );
+            ui.add(
+                egui::Slider::new(&mut self.cobot_y, 0.0..=100.0)
+                    .text("Y position"),
+            );
+
+            // Speed slider (0-100)
+            ui.add(
+                egui::Slider::new(&mut self.cobot_speed, 0.0..=100.0)
+                    .text("Speed"),
+            );
+
+            // Status
+            ui.horizontal(|ui| {
+                ui.label("Status:");
+                ui.text_edit_singleline(&mut self.cobot_status);
+            });
+
+            // Send cobot state
+            if ui.button("Send cobot state").clicked() {
+                self.status = "Sending cobot state".to_owned();
 
                 let tx = self.tx.clone();
+                // Copy cobot state values for thread
+                let cobot_id = self.cobot_id.clone();
+                let cobot_x = self.cobot_x;
+                let cobot_y = self.cobot_y;
+                let cobot_speed = self.cobot_speed;
+                let cobot_status = self.cobot_status.clone();
+
                 thread::spawn(move || {
-                    let test_cobot = CobotState {
-                        id: "test".to_string(),
-                        x: 20.0,
-                        y: 30.0,
-                        speed: 0.0,
-                        status: "Ok".to_string(),
+                    let cobot_state = CobotState {
+                        id: cobot_id,
+                        x: cobot_x,
+                        y: cobot_y,
+                        speed: cobot_speed,
+                        status: cobot_status,
                     };
 
-                    let payload = match serde_json::to_string(&test_cobot) {
+                    //Send payload to server
+
+                    let payload = match serde_json::to_string(&cobot_state) {
                         Ok(s) => s,
                         Err(e) => {
-                            let _ = tx.send(format!("Error serializing state: {}", e));
+                            let _ = tx.send(format!("Error (cobot state serialization): {}", e));
                             return;
                         }
                     };
