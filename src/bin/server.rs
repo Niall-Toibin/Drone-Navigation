@@ -36,6 +36,9 @@ struct ServerCobotState {
     y: f32,
     speed: f32,
     status: String,
+
+    // Store last few positions
+    trail: Vec<(f32, f32)>,
 }
 //--------------------------------------------------------------
 // eGUI application state.
@@ -86,6 +89,15 @@ impl eframe::App for App {
                     let mut exists = false;
                     for c in &mut self.cobots {
                         if c.id == id {
+
+                            // Push old position onto trail vector before updating
+                            c.trail.push((c.x, c.y));
+
+                            // Ensure only last 10 positions are kept if trail is bigger than 10
+                            if c.trail.len() > 10 {
+                                c.trail.remove(0);
+
+                            }
                             c.x = x;
                             c.y = y;
                             c.speed = speed;
@@ -103,6 +115,7 @@ impl eframe::App for App {
                             y,
                             speed,
                             status,
+                            trail: Vec::new(),
                         });
                     }
                 }
@@ -169,6 +182,16 @@ impl eframe::App for App {
 
             // Draw cobots as circles
             for cobot in &self.cobots {
+                // Draw trail as small circles
+                for (tx, ty) in &cobot.trail {
+                    let p = screen_pos(*tx, *ty);
+                    painter.circle_filled(
+                        p,
+                        4.0,
+                        egui::Color32::BLACK,
+                    );
+                }
+
                 let center = screen_pos(cobot.x, cobot.y);
                 painter.circle_filled(
                     center,
