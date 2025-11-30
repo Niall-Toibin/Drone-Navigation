@@ -218,13 +218,13 @@ impl eframe::App for App {
             let curr_time = timestamp_ms();
             for cobot in &self.cobots {
 
-                // Work out how long since last update
+                // Find last update time
                 let mut time_since_update: u128 = 0;
                 if curr_time >= cobot.last_update {
                     time_since_update = curr_time - cobot.last_update;
                 }
 
-                // Work out connection text
+                // Find connection text
                 let mut connection_text = String::new();
                 if time_since_update < 3000 {
                     connection_text = "Connected".to_string();
@@ -236,7 +236,7 @@ impl eframe::App for App {
                     connection_text = "Disconnected".to_string();
                 }
 
-                // Display cobot connection state
+                // Display cobot connection values
                 ui.label(
                     format!(
                         "Cobot: {} . {} (last updated {} ms ago)",
@@ -341,11 +341,31 @@ fn handle_client(mut stream: TcpStream, tx: &mpsc::Sender<String>, peer: &str) {
                     );
                     let _ = tx.send(display_line);
 
+                    // Boundary Check. boundary margin = 8
+                    let mut stop = false;
+
+                    if state.x < 8.0 || state.x > 92.0 {
+                        stop = true;
+                    }
+
+                    if state.y < 8.0 || state.y > 92.0 {
+                        stop = true;
+                    }
+
+                    if stop == true {
+                       // Send STOP message to client
+                        if let Err(e) = stream.write_all(b"STOP") {
+                            let _ = tx.send(
+                                format!("ERROR: failed to send STOP to {}: {}", peer, e));
+                        }
+                    }
+
                     // Send update
                     let update_command = format!(
                         "COBOT:{}:{}:{}:{}:{}",
                         state.id, state.x, state.y, state.speed, state.status
                     );
+                    
 
                     let _ = tx.send(update_command);
 

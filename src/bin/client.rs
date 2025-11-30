@@ -49,6 +49,9 @@ struct App {
     cobot_speed: f32,
     cobot_status: String,
 
+    // Direction string
+    cobot_direction: String,
+
     // Thread flag
     running: bool,
 
@@ -75,6 +78,9 @@ impl App {
             cobot_speed: 0.0,
             cobot_status: "ok".to_owned(),
 
+            // Default direction
+            cobot_direction: "Right".to_owned(),
+
             // Cobot is inactive by default
             running: false,
 
@@ -89,10 +95,16 @@ impl App {
 //--------------------------------------------------------------
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        // Pick up any new messages from the background thread.
-        // Using try_recv means the UI never blocks.        
+        // Pick up any new messages from the background thread..        
         while let Ok(msg) = self.rx.try_recv() {
-            self.status = msg;
+            if msg  == "STOP" {
+                self.running = false;
+                self.cobot_speed = 0.0;
+                self.status = "Received STOP from server".to_string();
+            }
+            else {
+                self.status = msg
+            }
         }
 
         // The main UI panel
@@ -163,7 +175,7 @@ impl eframe::App for App {
                     .text("Y position"),
             );
 
-            // Speed slider (0-100)
+            // Speed slider 
             ui.add(
                 egui::Slider::new(&mut self.cobot_speed, 0.0..=100.0)
                     .text("Speed"),
@@ -174,6 +186,23 @@ impl eframe::App for App {
                 ui.label("Status:");
                 ui.text_edit_singleline(&mut self.cobot_status);
             });
+            // Direction selection
+            ui.horizontal(|ui| {
+                ui.label("Direction:");
+                if ui.radio(self.cobot_direction == "Up", "Up").clicked() {
+                    self.cobot_direction = "Up".to_owned();
+                }
+                if ui.radio(self.cobot_direction == "Down", "Down").clicked() {
+                    self.cobot_direction = "Down".to_owned();
+                }
+                if ui.radio(self.cobot_direction == "Left", "Left").clicked() {
+                    self.cobot_direction = "Left".to_owned();
+                }
+                if ui.radio(self.cobot_direction == "Right", "Right").clicked() {
+                    self.cobot_direction = "Right".to_owned();
+                }
+            });
+
 
             // Send cobot state
             if ui.button("Send cobot state").clicked() {
@@ -233,6 +262,23 @@ impl eframe::App for App {
                 if time_since_update >=1000 {
                     self.last_send = curr_time;
 
+                    // Move cobat based on direction and speed
+                    let step = self.cobot_speed * 0.1;
+
+                    if self.cobot_direction == "Up" {
+                        self.cobot_y += step;
+                    }
+                    else if self.cobot_direction == "Down" {
+                        self.cobot_y -= step;
+                    } 
+                    else if self.cobot_direction == "Left" {
+                        self.cobot_x -= step;
+                    } 
+                    else if self.cobot_direction == "Right" {
+                        self.cobot_x += step;
+                    }
+
+
                     self.status = "Sending cobot state".to_owned();
                     let tx = self.tx.clone();
                     let cobot_id = self.cobot_id.clone();
@@ -261,7 +307,7 @@ impl eframe::App for App {
                         let result = send_and_receive(&payload);
 
                         let _ = tx.send(match result {
-                            Ok(reply) => format!("Received: {}", reply),
+                            Ok(reply) => reply,
                             Err(e) => format!("Error: {}", e),
                         });
                     });
