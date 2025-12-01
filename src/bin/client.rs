@@ -105,6 +105,7 @@ impl eframe::App for App {
                 self.running = false;
                 self.cobot_speed = 0.0;
                 self.status = "Received STOP from server".to_string();
+                self.cobot_status = "STOP".to_string()
             }
             else {
                 self.status = msg
@@ -161,8 +162,15 @@ impl eframe::App for App {
             ui.heading("Cobot State");
 
             // Toggle cobot
+            let running_before = self.running;
             ui.checkbox(&mut self.running, "Running");
             
+            // If user turned cobot off, update status
+            if running_before && !self.running {
+                self.cobot_speed = 0.0;
+                self.cobot_status = "Stopped.".to_string();
+            }
+
             // Cobot ID field
             ui.horizontal(|ui| {
                 ui.label("Cobot ID:");

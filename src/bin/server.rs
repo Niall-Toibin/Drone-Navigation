@@ -201,6 +201,12 @@ impl eframe::App for App {
 
             // Displays cobots being tracked (number)
             ui.label(format!("Cobots being tracked: {}", self.cobots.len()));
+
+            // Button to clear all cobots
+            if ui.button("Clear cobots").clicked() {
+                self.cobots.clear();
+                self.messages.push("Cleared cobots".to_string());
+            }
             
             // Workspace for cobots
             ui.label("Cobot Workspace");
@@ -335,7 +341,7 @@ fn run_server(tx: mpsc::Sender<String>) {
                     .map(|a| a.to_string())
                     .unwrap_or_else(|_| "unknown".to_string());
                 
-                // Clone sender forthread
+                // Clone sender for thread
                 let tx_thread = tx_main.clone();
 
                 let _ = tx.send(format!("Accepted connection from {}", &peer));
