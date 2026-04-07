@@ -118,27 +118,7 @@ cargo 1.91.0 (ea2d97820 2025-10-10)
 ```
 
 ---
-
-## Notes for Students
-
-* Remember that GUI code should **never block**.
-  Move all blocking operations (networking, file I/O, long computations) into background threads.
-
-* Use channels (`mpsc`) to safely move data between worker threads and the UI.
-
-* Keep your project modular: `lib.rs` is a good place for shared helpers or JSON structs.
-
-* This assignment is a stepping stone toward more advanced patterns: multi-threaded servers, async Rust, and persistent TCP sessions.
-
 ---
-
-## Keeping the TCP Connection Alive (High-Level Overview) if necessary
-
-The sample client connects, sends a message, receives a reply, and disconnects.
-To maintain a **persistent TCP connection**, the design would need to change slightly:
-
-* Create the `TcpStream` **once** and hold it open for the program’s lifetime.
-* Wrap the stream inside `Arc<Mutex<TcpStream>>` to allow safe sharing.
 * Use:
   * A **sending channel** (GUI → network thread) for JSON messages.
   * A **receiving channel** (network thread → GUI) for server replies.
