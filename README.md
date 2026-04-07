@@ -1,5 +1,5 @@
-# Assignment 2 Starting Code Template
-*EEN1097: Edge Programming with C/C++ and Rust*
+# Drone Navigation
+
 
 ## Overview
 This project demonstrates a minimal TCP client–server pair with simple graphical user interfaces built using `eframe/egui`.
